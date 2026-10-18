@@ -9,6 +9,12 @@ Der Raspberry veröffentlicht zwei unterschiedliche Informationen über MQTT:
 Die mitgelieferte Automation sendet diese Angaben als Push-Mitteilung und öffnet
 beim Antippen direkt die Kontrollseite des Vitodens-Dashboards.
 
+Eine zweite Automation überwacht die Datenwege selbst. Sie meldet, wenn
+mindestens zwei Minuten lang entweder keine Vitodens-Daten über den
+Optolink-Splitter oder keine HK1-Vorlaufdaten vom ESPHome-Temperaturmodul
+eintreffen. Damit wird auch die rote Kommunikationsstörung des runden Displays
+abgedeckt, obwohl die Heizung selbst keinen Fehlercode gesetzt hat.
+
 ## 1. Mobilgerät in Home Assistant einrichten
 
 1. Die Home-Assistant-Companion-App auf dem Mobilgerät installieren und mit dem
@@ -35,6 +41,11 @@ aktiviert sind.
    ersetzen und speichern.
 6. Optional die Automation mit dem Home-Assistant-Label **Notify** versehen.
 
+Für die Überwachung der Datenwege dieselben Schritte mit
+[`examples/communication-notification-automation.yaml`](../examples/communication-notification-automation.yaml)
+wiederholen. Vor dem Speichern die beiden Beispiel-Entity-IDs für
+Vitodens-Status und HK1-Vorlauf an die eigene Installation anpassen.
+
 Die Zieladresse `/vitodens-lokal/kontrolle` setzt voraus, dass das Beispiel-
 Dashboard unter dem Pfad `vitodens-lokal` angelegt wurde. Bei einem anderen
 Dashboard-Pfad müssen `url` und `clickAction` angepasst werden.
@@ -53,7 +64,9 @@ anschließend muss sie wieder aktiviert werden.
 
 ## Verhalten und Grenzen
 
-- Gemeldet wird nur eine **aktive** Sammelstörung.
+- Die Fehlercode-Automation meldet nur eine **aktive** Sammelstörung.
+- Die Kommunikationsautomation meldet unabhängig davon einen mindestens zwei
+  Minuten andauernden Ausfall des Optolink- oder ESPHome-Datenwegs.
 - Sobald die Detaildaten eintreffen, enthält die Nachricht nach Möglichkeit
   Klartext, Fehlercode und Heizungszeitpunkt.
 - Das Quittieren am Heizungsdisplay bedeutet nicht zwingend, dass die Ursache

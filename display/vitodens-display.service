@@ -1,6 +1,6 @@
 [Unit]
 Description=Vitodens round status display
-After=network-online.target
+After=network-online.target optolinkvs2_switch.service
 Wants=network-online.target
 
 [Service]
@@ -10,8 +10,9 @@ Group=optolink
 SupplementaryGroups=spi gpio
 WorkingDirectory=/opt/vitodens-display/app
 EnvironmentFile=/etc/default/vitodens-display
+ExecStartPre=/usr/bin/sleep 8
 ExecStart=/opt/vitodens-display/.venv/bin/python /opt/vitodens-display/app/vitodens_display.py
-Restart=on-failure
+Restart=always
 RestartSec=5
 StandardOutput=journal
 StandardError=journal

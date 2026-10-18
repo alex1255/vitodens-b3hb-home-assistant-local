@@ -25,6 +25,8 @@ PRIMARY_LABEL = os.getenv("VITO_DISPLAY_PRIMARY_LABEL", "VORLAUF")
 ESPHOME_TIMEOUT = int(os.getenv("VITO_DISPLAY_ESPHOME_TIMEOUT", "120"))
 ESPHOME_FLOW_KEY = int(os.getenv("VITO_DISPLAY_ESPHOME_FLOW_KEY", "3829056379"))
 ESPHOME_RETURN_KEY = int(os.getenv("VITO_DISPLAY_ESPHOME_RETURN_KEY", "2845531972"))
+ANIMATION_FPS = max(1.0, min(30.0, float(os.getenv("VITO_DISPLAY_ANIMATION_FPS", "15"))))
+ANIMATION_SPEED = float(os.getenv("VITO_DISPLAY_ANIMATION_SPEED", "4.0"))
 RUNNING = True
 
 
@@ -334,8 +336,8 @@ def main():
     display = GC9A01(speed_hz=int(os.getenv("VITO_DISPLAY_SPI_HZ", "40000000")))
     try:
         display.init()
-        phase = 0.0
         while RUNNING:
+            phase = time.monotonic() * ANIMATION_SPEED
             values, mqtt_connected, esphome_connected, last_optolink, last_esphome = state.snapshot()
             view, detail = current_view(
                 values,
@@ -357,8 +359,7 @@ def main():
                 frame = render_main(phase, view, values)
             display.display(frame)
             animate = view in {"fault", "communication"} or number(values.get("burner"), 0) > 0
-            phase += 0.8 if animate else 0.2
-            time.sleep(0.20 if animate else 0.75)
+            time.sleep((1.0 / ANIMATION_FPS) if animate else 0.75)
     finally:
         client.loop_stop()
         client.disconnect()

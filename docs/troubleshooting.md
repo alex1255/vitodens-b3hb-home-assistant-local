@@ -128,3 +128,24 @@ Installationsorte kopieren. Python syntaxprüfen, Dienste neu starten und den
 Frontend-Cache der Home-Assistant-App beziehungsweise des Browsers vollständig
 leeren. Danach Lesewerte, eine ungefährliche Bedienaktion und den Backup-Status
 prüfen.
+
+## Display bleibt nach einem Neustart dunkel
+
+Der Display-Dienst startet absichtlich acht Sekunden nach dem Optolink-Dienst.
+Der GC9A01 erhält anschließend einen verlängerten Hardware-Reset, damit seine
+Versorgung und die GPIO-Zustände nach dem Boot stabil sind.
+
+Status und Protokoll prüfen:
+
+```bash
+systemctl status vitodens-display.service
+journalctl -u vitodens-display.service -b
+vcgencmd get_throttled
+```
+
+Ein Wert ungleich `0x0` bei `get_throttled` weist auf aktuelle oder frühere
+Unterspannung beziehungsweise Drosselung hin. In diesem Fall Netzteil,
+USB-Kabel, Steckverbindungen und die gemeinsame Belastung durch Display und
+USB-Seriell-Adapter prüfen. Seit der Pi-4-Einrichtung wird das Systemjournal
+unter `/var/log/journal` dauerhaft gespeichert; den vorherigen Boot liest man
+mit `journalctl -b -1`.

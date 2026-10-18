@@ -28,12 +28,14 @@ class GC9A01:
             self.spi.writebytes(list(data))
 
     def reset_display(self):
+        # Give the controller supply time to settle after a Raspberry Pi boot.
+        time.sleep(0.5)
         self.reset.on()
-        time.sleep(0.01)
+        time.sleep(0.1)
         self.reset.off()
-        time.sleep(0.02)
+        time.sleep(0.1)
         self.reset.on()
-        time.sleep(0.12)
+        time.sleep(0.2)
 
     def init(self):
         self.reset_display()

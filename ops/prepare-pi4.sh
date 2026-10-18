@@ -30,6 +30,11 @@ case "$mode" in
       python3-paho-mqtt python3-serial python3-requests python3-venv \
       python3-pil python3-numpy python3-spidev python3-gpiozero python3-lgpio rsync zstd
 
+    # Keep previous-boot diagnostics across reboots. This is important for
+    # investigating intermittent UART, USB and undervoltage failures.
+    install -d -o root -g systemd-journal -m 2755 /var/log/journal
+    systemd-tmpfiles --create --prefix /var/log/journal
+
     install -d -o optolink -g optolink -m 0755 "$SPLITTER"
     cp -a "$STAGE/home/optolink/optolink-splitter/." "$SPLITTER/"
     chown -R optolink:optolink "$SPLITTER"

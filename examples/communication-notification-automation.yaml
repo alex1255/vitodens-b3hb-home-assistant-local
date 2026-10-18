@@ -1,0 +1,45 @@
+alias: Vitodens - Kommunikationsausfall aufs Handy
+description: >-
+  Meldet einen mindestens zwei Minuten andauernden Ausfall des lokalen
+  Optolink- oder ESPHome-Datenwegs.
+triggers:
+  - trigger: state
+    entity_id: sensor.vitodens_status
+    to: unavailable
+    for:
+      minutes: 2
+    id: optolink
+  - trigger: state
+    entity_id: sensor.hk1_temperature_heizkreis_1_vorlauf
+    to: unavailable
+    for:
+      minutes: 2
+    id: esphome
+conditions: []
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: optolink
+        sequence:
+          - action: notify.mobile_app_your_phone
+            data:
+              title: Vitodens-Kommunikation ausgefallen
+              message: >-
+                Seit mindestens zwei Minuten kommen keine Daten vom
+                Optolink-Splitter beziehungsweise von der Heizung an.
+              data:
+                url: /vitodens-lokal/kontrolle
+      - conditions:
+          - condition: trigger
+            id: esphome
+        sequence:
+          - action: notify.mobile_app_your_phone
+            data:
+              title: Vitodens-Fühlerdaten ausgefallen
+              message: >-
+                Seit mindestens zwei Minuten kommen keine HK1-Vorlaufdaten vom
+                ESPHome-Temperaturmodul an.
+              data:
+                url: /vitodens-lokal/kontrolle
+mode: single
