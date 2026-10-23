@@ -9,11 +9,14 @@ Der Raspberry veröffentlicht zwei unterschiedliche Informationen über MQTT:
 Die mitgelieferte Automation sendet diese Angaben als Push-Mitteilung und öffnet
 beim Antippen direkt die Kontrollseite des Vitodens-Dashboards.
 
-Eine zweite Automation überwacht die Datenwege selbst. Sie meldet, wenn
-mindestens zwei Minuten lang entweder keine Vitodens-Daten über den
-Optolink-Splitter oder keine HK1-Vorlaufdaten vom ESPHome-Temperaturmodul
-eintreffen. Damit wird auch die rote Kommunikationsstörung des runden Displays
-abgedeckt, obwohl die Heizung selbst keinen Fehlercode gesetzt hat.
+Eine zweite Automation überwacht die Datenwege selbst. Der Display-Dienst
+veröffentlicht dafür den MQTT-Binary-Sensor **Heizungsdaten verfügbar**. Er
+wertet echte, frische Optolink-Daten aus und bleibt auch dann aus, wenn der
+Splitter während einer abgeschalteten Heizung wiederholt neu startet. Nach 30
+Sekunden ohne Heizungsdaten wird genau eine Nachricht gesendet. Eine
+Verriegelung verhindert Wiederholungen; sie wird nach fünf Minuten stabiler
+Verbindung automatisch freigegeben. Das ESPHome-Temperaturmodul wird separat
+mit zwei Minuten Verzögerung überwacht.
 
 ## 1. Mobilgerät in Home Assistant einrichten
 
@@ -43,8 +46,12 @@ aktiviert sind.
 
 Für die Überwachung der Datenwege dieselben Schritte mit
 [`examples/communication-notification-automation.yaml`](../examples/communication-notification-automation.yaml)
-wiederholen. Vor dem Speichern die beiden Beispiel-Entity-IDs für
-Vitodens-Status und HK1-Vorlauf an die eigene Installation anpassen.
+wiederholen. Zuvor unter **Einstellungen > Geräte & Dienste > Helfer** einen
+Schalter namens **Vitodens Kommunikationsalarm verriegelt** anlegen. Seine
+Entity-ID muss
+`input_boolean.vitodens_kommunikationsalarm_verriegelt` sein. Vor dem Speichern
+außerdem die Beispiel-Entity-IDs für den Datenfrische-Sensor und HK1-Vorlauf an
+die eigene Installation anpassen.
 
 Die Zieladresse `/vitodens-lokal/kontrolle` setzt voraus, dass das Beispiel-
 Dashboard unter dem Pfad `vitodens-lokal` angelegt wurde. Bei einem anderen
@@ -65,8 +72,10 @@ anschließend muss sie wieder aktiviert werden.
 ## Verhalten und Grenzen
 
 - Die Fehlercode-Automation meldet nur eine **aktive** Sammelstörung.
-- Die Kommunikationsautomation meldet unabhängig davon einen mindestens zwei
-  Minuten andauernden Ausfall des Optolink- oder ESPHome-Datenwegs.
+- Die Kommunikationsautomation meldet unabhängig davon fehlende Heizungsdaten
+  nach 30 Sekunden und fehlende ESPHome-Fühlerdaten nach zwei Minuten.
+- Wiederholte Startversuche des Splitters erzeugen keine weiteren Meldungen,
+  solange die Verriegelung gesetzt ist.
 - Sobald die Detaildaten eintreffen, enthält die Nachricht nach Möglichkeit
   Klartext, Fehlercode und Heizungszeitpunkt.
 - Das Quittieren am Heizungsdisplay bedeutet nicht zwingend, dass die Ursache

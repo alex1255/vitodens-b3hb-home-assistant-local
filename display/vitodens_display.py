@@ -2,6 +2,7 @@
 """Read-only MQTT display for the local Vitodens installation."""
 
 import asyncio
+import json
 import math
 import os
 import signal
@@ -27,6 +28,9 @@ ESPHOME_FLOW_KEY = int(os.getenv("VITO_DISPLAY_ESPHOME_FLOW_KEY", "3829056379"))
 ESPHOME_RETURN_KEY = int(os.getenv("VITO_DISPLAY_ESPHOME_RETURN_KEY", "2845531972"))
 ANIMATION_FPS = max(1.0, min(30.0, float(os.getenv("VITO_DISPLAY_ANIMATION_FPS", "15"))))
 ANIMATION_SPEED = float(os.getenv("VITO_DISPLAY_ANIMATION_SPEED", "4.0"))
+HEALTH_STATE_TOPIC = f"{TOPIC_BASE}/display/heating_data_available"
+HEALTH_AVAILABILITY_TOPIC = f"{TOPIC_BASE}/display/LWT"
+HEALTH_DISCOVERY_TOPIC = "homeassistant/binary_sensor/vitodens_display/heating_data/config"
 RUNNING = True
 
 
@@ -119,6 +123,28 @@ def on_connect(client, _userdata, _flags, reason_code, _properties):
         state.mqtt_connected = reason_code == 0
     if reason_code == 0:
         client.subscribe([(topic, 0) for topic in TOPICS.values()])
+        client.publish(HEALTH_AVAILABILITY_TOPIC, "online", retain=True)
+        client.publish(
+            HEALTH_DISCOVERY_TOPIC,
+            json.dumps({
+                "name": "Heizungsdaten verfügbar",
+                "unique_id": "vitodens_display_heating_data_available",
+                "state_topic": HEALTH_STATE_TOPIC,
+                "availability_topic": HEALTH_AVAILABILITY_TOPIC,
+                "payload_on": "ON",
+                "payload_off": "OFF",
+                "payload_available": "online",
+                "payload_not_available": "offline",
+                "device_class": "connectivity",
+                "device": {
+                    "identifiers": ["vitodens_display"],
+                    "name": "Vitodens Heizungsdisplay",
+                    "manufacturer": "Local Optolink Extension",
+                    "model": "Raspberry Pi GC9A01",
+                },
+            }, ensure_ascii=False),
+            retain=True,
+        )
 
 
 def on_disconnect(_client, _userdata, _disconnect_flags, _reason_code, _properties):
@@ -323,6 +349,7 @@ def main():
     client.on_connect = on_connect
     client.on_disconnect = on_disconnect
     client.on_message = on_message
+    client.will_set(HEALTH_AVAILABILITY_TOPIC, "offline", retain=True)
     client.reconnect_delay_set(min_delay=2, max_delay=30)
     client.connect_async(
         os.getenv("VITO_DISPLAY_MQTT_HOST", "127.0.0.1"),
@@ -334,6 +361,7 @@ def main():
     esphome_thread.start()
 
     display = GC9A01(speed_hz=int(os.getenv("VITO_DISPLAY_SPI_HZ", "40000000")))
+    last_health = None
     try:
         display.init()
         while RUNNING:
@@ -346,6 +374,19 @@ def main():
                 last_optolink,
                 last_esphome,
             )
+            heating_data_available = (
+                mqtt_connected
+                and values.get("availability", "offline").lower() == "online"
+                and bool(last_optolink)
+                and time.monotonic() - last_optolink <= DATA_TIMEOUT
+            )
+            if heating_data_available != last_health:
+                client.publish(
+                    HEALTH_STATE_TOPIC,
+                    "ON" if heating_data_available else "OFF",
+                    retain=True,
+                )
+                last_health = heating_data_available
             if view == "fault":
                 frame = render_alarm(pulse=(math.sin(phase) + 1) / 2, title="STÖRUNG", detail=detail)
             elif view == "communication":
