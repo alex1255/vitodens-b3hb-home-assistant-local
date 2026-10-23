@@ -6,6 +6,7 @@ import json
 import math
 import os
 import signal
+import socket
 import threading
 import time
 from dataclasses import dataclass, field
@@ -20,7 +21,11 @@ SIZE = 240
 SCALE = 2
 CANVAS = SIZE * SCALE
 TOPIC_BASE = os.getenv("VITO_DISPLAY_TOPIC_BASE", "vitodens").rstrip("/")
-DATA_TIMEOUT = int(os.getenv("VITO_DISPLAY_DATA_TIMEOUT", "120"))
+DATA_TIMEOUT = int(os.getenv("VITO_DISPLAY_DATA_TIMEOUT", "90"))
+OPTOLINK_PROBE_HOST = os.getenv("VITO_DISPLAY_OPTOLINK_PROBE_HOST", "127.0.0.1")
+OPTOLINK_PROBE_PORT = int(os.getenv("VITO_DISPLAY_OPTOLINK_PROBE_PORT", "65234"))
+OPTOLINK_PROBE_INTERVAL = max(5.0, float(os.getenv("VITO_DISPLAY_OPTOLINK_PROBE_INTERVAL", "20")))
+OPTOLINK_PROBE_TIMEOUT = max(1.0, float(os.getenv("VITO_DISPLAY_OPTOLINK_PROBE_TIMEOUT", "8")))
 PRIMARY_TOPIC = os.getenv("VITO_DISPLAY_PRIMARY_TOPIC", f"{TOPIC_BASE}/kesseltemperatur")
 PRIMARY_LABEL = os.getenv("VITO_DISPLAY_PRIMARY_LABEL", "VORLAUF")
 ESPHOME_TIMEOUT = int(os.getenv("VITO_DISPLAY_ESPHOME_TIMEOUT", "120"))
@@ -59,8 +64,10 @@ class State:
     def set(self, key, value):
         with self.lock:
             self.values[key] = value
-            if key in {"storage", "burner"}:
-                self.last_optolink = time.monotonic()
+
+    def record_optolink_success(self):
+        with self.lock:
+            self.last_optolink = time.monotonic()
 
     def set_esphome(self, key, value):
         with self.lock:
@@ -158,6 +165,33 @@ def on_message(_client, _userdata, message):
         if message.topic == topic:
             state.set(key, payload)
             break
+
+
+def optolink_probe_loop():
+    command = b"read;0x0802;2;0.1;false\n"
+    while RUNNING:
+        started = time.monotonic()
+        try:
+            with socket.create_connection(
+                (OPTOLINK_PROBE_HOST, OPTOLINK_PROBE_PORT),
+                timeout=OPTOLINK_PROBE_TIMEOUT,
+            ) as sock:
+                sock.settimeout(OPTOLINK_PROBE_TIMEOUT)
+                sock.sendall(command)
+                data = b""
+                while b"\n" not in data and len(data) < 4096:
+                    chunk = sock.recv(4096)
+                    if not chunk:
+                        break
+                    data += chunk
+            response = data.decode(errors="replace").strip().split(";", 2)
+            if len(response) == 3 and response[0] == "1":
+                state.record_optolink_success()
+        except (OSError, TimeoutError):
+            pass
+
+        elapsed = time.monotonic() - started
+        time.sleep(max(1.0, OPTOLINK_PROBE_INTERVAL - elapsed))
 
 
 def current_view(values, mqtt_connected, esphome_connected, last_optolink, last_esphome):
@@ -357,6 +391,12 @@ def main():
         keepalive=30,
     )
     client.loop_start()
+    optolink_thread = threading.Thread(
+        target=optolink_probe_loop,
+        name="optolink-probe",
+        daemon=True,
+    )
+    optolink_thread.start()
     esphome_thread = threading.Thread(target=run_esphome_client, name="esphome-reader", daemon=True)
     esphome_thread.start()
 

@@ -11,9 +11,12 @@ beim Antippen direkt die Kontrollseite des Vitodens-Dashboards.
 
 Eine zweite Automation überwacht die Datenwege selbst. Der Display-Dienst
 veröffentlicht dafür den MQTT-Binary-Sensor **Heizungsdaten verfügbar**. Er
-wertet echte, frische Optolink-Daten aus und bleibt auch dann aus, wenn der
-Splitter während einer abgeschalteten Heizung wiederholt neu startet. Nach 30
-Sekunden ohne Heizungsdaten wird genau eine Nachricht gesendet. Eine
+führt über den lokalen TCP-Port des Splitters regelmäßig eine rein lesende
+Kesseltemperatur-Abfrage aus. Nur eine gültige Antwort der Heizung hält den
+Sensor aktiv. Unveränderte Messwerte sind deshalb kein Ausfall, auch wenn der
+Splitter mit `mqtt_no_redundant = True` keine redundanten MQTT-Werte sendet.
+Nach Ablauf des Daten-Timeouts und weiteren 30 Sekunden wird genau eine
+Nachricht gesendet. Eine
 Verriegelung verhindert Wiederholungen; sie wird nach fünf Minuten stabiler
 Verbindung automatisch freigegeben. Das ESPHome-Temperaturmodul wird separat
 mit zwei Minuten Verzögerung überwacht.
